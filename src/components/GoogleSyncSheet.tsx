@@ -27,6 +27,7 @@ interface GoogleSyncSheetProps {
   isOpen: boolean;
   user: User | null;
   hasToken: boolean;
+  authError?: string;
   isOnline: boolean;
   pendingSync: boolean;
   linkedSheet: LinkedSheetMeta | null;
@@ -34,6 +35,7 @@ interface GoogleSyncSheetProps {
   tags: CategoryTag[];
   budgets: BudgetConfig;
   onAuthUpdated: (user: User | null, hasToken: boolean) => void;
+  onClearAuthError?: () => void;
   onSheetLinked: (meta: LinkedSheetMeta) => void;
   onMarkSynced: () => void;
   onRestoreFromSheet: (data: {
@@ -94,6 +96,7 @@ export const GoogleSyncSheet: React.FC<GoogleSyncSheetProps> = ({
   isOpen,
   user,
   hasToken,
+  authError = '',
   isOnline,
   pendingSync,
   linkedSheet,
@@ -101,6 +104,7 @@ export const GoogleSyncSheet: React.FC<GoogleSyncSheetProps> = ({
   tags,
   budgets,
   onAuthUpdated,
+  onClearAuthError,
   onSheetLinked,
   onMarkSynced,
   onRestoreFromSheet,
@@ -114,19 +118,45 @@ export const GoogleSyncSheet: React.FC<GoogleSyncSheetProps> = ({
 
   if (!isOpen) return null;
 
+  const displayedError = errorMessage || authError;
+  const isAuthenticated = Boolean(user && hasToken);
+
   const handleSignIn = async () => {
+    if (!isOnline) {
+      setErrorMessage('目前為離線狀態，無法開啟 Google 登入，請先連上網路再試。');
+      return;
+    }
     setAuthLoading(true);
     setErrorMessage('');
     setStatusMessage('');
+    onClearAuthError?.();
     try {
       const res = await googleSignIn();
-      onAuthUpdated(res.user, true);
-      const sheetMeta = await findOrCreateBookkeepingSheet(
-        res.accessToken,
-        linkedSheet?.spreadsheetId
-      );
-      onSheetLinked({ ...sheetMeta, lastSyncedAt: linkedSheet?.lastSyncedAt });
-      setStatusMessage(`已連結 Google 試算表「${sheetMeta.title}」`);
+      if (res.redirected) {
+        setStatusMessage('正在前往 Google 登入頁面...');
+        return;
+      }
+      try {
+        const sheetMeta = await findOrCreateBookkeepingSheet(
+          res.accessToken,
+          linkedSheet?.spreadsheetId
+        );
+        onAuthUpdated(res.user, true);
+        onSheetLinked({ ...sheetMeta, lastSyncedAt: linkedSheet?.lastSyncedAt });
+        setStatusMessage(`已登入並連結 Google 試算表「${sheetMeta.title}」`);
+      } catch (sheetErr: unknown) {
+        const detail = sheetErr instanceof Error ? sheetErr.message : '無法存取 Google Drive';
+        if (detail.includes('insufficient') || detail.includes('403') || detail.includes('PERMISSION_DENIED')) {
+          clearAccessToken();
+          onAuthUpdated(res.user, false);
+          setErrorMessage(
+            '已登入 Google 帳號，但尚未勾選允許存取「Google Drive 與試算表」權限，請再點擊一次下方按鈕並勾選全部權限。'
+          );
+        } else {
+          onAuthUpdated(res.user, true);
+          setErrorMessage(`已登入帳號，但連結雲端試算表時發生錯誤：${detail}`);
+        }
+      }
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Google 登入失敗');
     } finally {
@@ -250,37 +280,53 @@ export const GoogleSyncSheet: React.FC<GoogleSyncSheetProps> = ({
 
         {/* Body */}
         <div className="p-5 overflow-y-auto space-y-4">
-          {/* Network & Local Status */}
+          {/* Network & Account Status */}
           <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-stone-200 flex items-center justify-between gap-3">
             <div className="text-xs space-y-0.5">
               <div className="font-bold text-[#1C1917]">
-                {isOnline ? '目前網路已連線' : '目前為離線狀態'}
+                {!isOnline
+                  ? '目前為離線狀態'
+                  : !isAuthenticated
+                    ? user
+                      ? '需要重新授權 Google 帳號'
+                      : '尚未登入 Google 帳號'
+                    : '已連線至 Google 雲端試算表'}
               </div>
-              <div className="text-stone-500">
-                {isOnline
-                  ? pendingSync
-                    ? '本機有未同步至雲端試算表的變更'
-                    : '本機與雲端同步功能就緒'
-                  : '離線記帳已自動儲存在本機，連網後即可同步'}
+              <div className="text-stone-500 leading-relaxed">
+                {!isOnline
+                  ? '離線記帳已自動儲存在本機，連網後即可登入同步'
+                  : !isAuthenticated
+                    ? user
+                      ? '重新整理後需點擊下方按鈕重新授權，才能讀取或備份試算表'
+                      : '目前資料保存在本機，請點擊下方按鈕登入以開啟雲端備份'
+                    : pendingSync
+                      ? '本機有尚未上傳至雲端試算表的變更'
+                      : '本機與雲端同步功能就緒'}
               </div>
             </div>
             <span
               className={`text-xs font-bold shrink-0 ${
-                !isOnline
+                !isOnline || !isAuthenticated || pendingSync
                   ? 'text-amber-700'
-                  : pendingSync
-                    ? 'text-amber-700'
-                    : 'text-emerald-700'
+                  : 'text-emerald-700'
               }`}
             >
-              {!isOnline ? '離線本機儲存' : pendingSync ? '待同步' : '已就緒'}
+              {!isOnline
+                ? '離線儲存'
+                : !isAuthenticated
+                  ? user
+                    ? '待授權'
+                    : '未登入'
+                  : pendingSync
+                    ? '待同步'
+                    : '已連線'}
             </span>
           </div>
 
-          {errorMessage && (
+          {displayedError && (
             <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2 leading-relaxed">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
+              <span>{displayedError}</span>
             </div>
           )}
 

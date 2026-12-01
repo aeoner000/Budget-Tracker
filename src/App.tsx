@@ -69,6 +69,7 @@ export default function App() {
   const isOnline = useOnlineStatus();
   const [googleUser, setGoogleUser] = useState<User | null>(null);
   const [hasGoogleToken, setHasGoogleToken] = useState(false);
+  const [googleAuthError, setGoogleAuthError] = useState('');
   const [linkedSheet, setLinkedSheet] = useState<LinkedSheetMeta | null>(() =>
     loadFromStorage<LinkedSheetMeta | null>(STORAGE_KEYS.linkedSheet, null)
   );
@@ -82,10 +83,14 @@ export default function App() {
       (user) => {
         setGoogleUser(user);
         setHasGoogleToken(true);
+        setGoogleAuthError('');
       },
       (user) => {
         setGoogleUser(user);
         setHasGoogleToken(false);
+      },
+      (msg) => {
+        setGoogleAuthError(msg);
       }
     );
     return unsubscribe;
@@ -296,7 +301,7 @@ export default function App() {
                 {googleUser && hasGoogleToken ? 'Google 試算表同步' : 'Google 雲端登入'}
               </span>
             </span>
-            {pendingSync && (
+            {googleUser && hasGoogleToken && pendingSync && (
               <span className="text-[11px] font-bold text-amber-700 shrink-0">待同步</span>
             )}
           </button>
@@ -505,6 +510,7 @@ export default function App() {
         isOpen={googleSyncOpen}
         user={googleUser}
         hasToken={hasGoogleToken}
+        authError={googleAuthError}
         isOnline={isOnline}
         pendingSync={pendingSync}
         linkedSheet={linkedSheet}
@@ -515,6 +521,7 @@ export default function App() {
           setGoogleUser(user);
           setHasGoogleToken(tokenReady);
         }}
+        onClearAuthError={() => setGoogleAuthError('')}
         onSheetLinked={(meta) => setLinkedSheet(meta)}
         onMarkSynced={() => setPendingSync(false)}
         onRestoreFromSheet={(restored) => {
