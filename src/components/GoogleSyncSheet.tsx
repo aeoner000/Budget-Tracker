@@ -22,6 +22,7 @@ import {
   syncLocalToGoogleSheet,
 } from '../services/googleSheetsSync';
 import { clearAccessToken, getAccessToken, googleSignIn, logoutGoogle } from '../services/googleAuth';
+import { APP_VERSION } from '../version';
 
 interface GoogleSyncSheetProps {
   isOpen: boolean;
@@ -457,6 +458,10 @@ export const GoogleSyncSheet: React.FC<GoogleSyncSheetProps> = ({
               )}
             </div>
           )}
+
+          <div className="pt-2 text-center text-[11px] text-stone-400 font-num">
+            暖日記帳 {APP_VERSION}
+          </div>
         </div>
       </div>
     </div>

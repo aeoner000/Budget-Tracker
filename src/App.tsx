@@ -24,6 +24,7 @@ import { GoogleSyncSheet } from './components/GoogleSyncSheet';
 import { initAuth } from './services/googleAuth';
 import { LinkedSheetMeta } from './services/googleSheetsSync';
 import { useOnlineStatus } from './hooks/usePWAInstall';
+import { APP_VERSION } from './version';
 
 const STORAGE_KEYS = {
   transactions: 'warmbook_transactions_v1',
@@ -232,8 +233,9 @@ export default function App() {
       {/* Desktop Left Sidebar Rail (Hidden on Mobile) */}
       <aside className="hidden lg:flex w-64 shrink-0 flex-col justify-between bg-white border-r border-stone-200/80 p-5">
         <div className="space-y-6">
-          <div className="flex items-center justify-between px-1">
+          <div className="flex items-baseline justify-between px-1">
             <h1 className="text-xl font-extrabold tracking-tight text-[#1C1917]">暖日記帳</h1>
+            <span className="text-[11px] font-semibold text-stone-400 font-num">{APP_VERSION}</span>
           </div>
 
           <button
@@ -352,9 +354,14 @@ export default function App() {
           </button>
         </div>
 
-        <span className="text-sm font-extrabold tracking-tight text-[#1C1917] whitespace-nowrap truncate">
-          暖日記帳
-        </span>
+        <div className="flex items-baseline gap-1 min-w-0">
+          <span className="text-sm font-extrabold tracking-tight text-[#1C1917] whitespace-nowrap truncate">
+            暖日記帳
+          </span>
+          <span className="text-[10px] font-bold text-[#1C1917]/60 font-num shrink-0">
+            {APP_VERSION}
+          </span>
+        </div>
 
         <div className="flex items-center gap-1 shrink-0">
           <PWAInstallButton variant="mobile" />
