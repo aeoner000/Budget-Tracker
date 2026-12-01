@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Plus, RotateCcw, X } from 'lucide-react';
 import { CategoryTag, Transaction } from '../types';
 import { formatMoney, getMonthKey, groupTransactionsByDate } from '../utils/finance';
@@ -36,22 +36,32 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
 }) => {
   const [query, setQuery] = useState('');
 
+  useEffect(() => {
+    if (!searchOpen) {
+      setQuery('');
+    }
+  }, [searchOpen]);
+
   const [yearStr, monthStr] = selectedMonthKey.split('-');
   const tagMap = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
+  const trimmedQuery = query.trim().toLowerCase();
+  const isGlobalSearching = trimmedQuery.length > 0;
 
-  const monthTransactions = useMemo(() => {
-    const inMonth = transactions.filter((tx) => getMonthKey(tx.date) === selectedMonthKey);
-    const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return inMonth;
-    return inMonth.filter((tx) => {
+  const visibleTransactions = useMemo(() => {
+    if (!isGlobalSearching) {
+      return transactions.filter((tx) => getMonthKey(tx.date) === selectedMonthKey);
+    }
+    const slashNormalized = trimmedQuery.replace(/\//g, '-');
+    return transactions.filter((tx) => {
       const tagName = tagMap.get(tx.tagId)?.name || '';
       return (
-        tx.note.toLowerCase().includes(trimmed) ||
-        tagName.toLowerCase().includes(trimmed) ||
-        String(tx.amount).includes(trimmed)
+        tx.note.toLowerCase().includes(trimmedQuery) ||
+        tagName.toLowerCase().includes(trimmedQuery) ||
+        String(tx.amount).includes(trimmedQuery) ||
+        tx.date.includes(slashNormalized)
       );
     });
-  }, [transactions, selectedMonthKey, query, tagMap]);
+  }, [transactions, selectedMonthKey, isGlobalSearching, trimmedQuery, tagMap]);
 
   const totals = useMemo(() => {
     let expense = 0;
@@ -64,7 +74,21 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
     return { expense, income, balance: income - expense };
   }, [transactions, selectedMonthKey]);
 
-  const dailyGroups = useMemo(() => groupTransactionsByDate(monthTransactions), [monthTransactions]);
+  const searchTotals = useMemo(() => {
+    if (!isGlobalSearching) return null;
+    let expense = 0;
+    let income = 0;
+    for (const tx of visibleTransactions) {
+      if (tx.type === 'expense') expense += tx.amount;
+      else income += tx.amount;
+    }
+    return { count: visibleTransactions.length, expense, income };
+  }, [isGlobalSearching, visibleTransactions]);
+
+  const dailyGroups = useMemo(
+    () => groupTransactionsByDate(visibleTransactions, isGlobalSearching),
+    [visibleTransactions, isGlobalSearching]
+  );
 
   return (
     <div className="h-full flex flex-col bg-[#FAF9F6]">
@@ -117,7 +141,7 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜尋備註、類別名稱或金額..."
+              placeholder="全域搜尋備註、類別、金額或日期（如 2026-10）..."
               autoFocus
               className="flex-1 h-10 px-3.5 rounded-xl bg-white/95 text-sm text-[#1C1917] placeholder:text-stone-400 focus:outline-none shadow-2xs"
             />
@@ -135,6 +159,19 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Global Search Summary Bar */}
+      {isGlobalSearching && searchTotals && (
+        <div className="bg-stone-100 border-b border-stone-200 px-4 lg:px-6 py-2 flex items-center justify-between gap-2 text-xs shrink-0">
+          <span className="font-bold text-[#1C1917] truncate">
+            全域搜尋結果：共 {searchTotals.count} 筆
+          </span>
+          <div className="flex items-center gap-3 font-num text-stone-600 shrink-0">
+            {searchTotals.expense > 0 && <span>支出 {formatMoney(searchTotals.expense)}</span>}
+            {searchTotals.income > 0 && <span>收入 {formatMoney(searchTotals.income)}</span>}
+          </div>
+        </div>
+      )}
 
       {/* Quick Undo Banner right after CSV import */}
       {showUndoBanner && lastImportUndo && onUndoLastImport && (
@@ -170,16 +207,18 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
         {dailyGroups.length === 0 ? (
           <div className="h-full min-h-[280px] flex flex-col items-center justify-center px-6 text-center">
             <p className="text-base font-bold text-stone-700 mb-1">
-              {query ? '找不到符合條件的明細' : `${yearStr}年${Number(monthStr)}月尚無記帳紀錄`}
+              {isGlobalSearching
+                ? `找不到符合「${query.trim()}」的明細`
+                : `${yearStr}年${Number(monthStr)}月尚無記帳紀錄`}
             </p>
             <p className="text-xs text-stone-500 mb-5">
-              {query ? '試試其他關鍵字或切換月份' : '點擊下方按鈕快速記下第一筆收支'}
+              {isGlobalSearching ? '已搜尋全部歷史紀錄，請試試其他關鍵字' : '點擊下方按鈕快速記下第一筆收支'}
             </p>
-            {!query && (
+            {!isGlobalSearching && (
               <button
                 type="button"
                 onClick={onAddNew}
-                className="h-11 px-5 rounded-xl bg-[#F6D24A] text-[#1C1917] text-sm font-bold flex items-center gap-1.5 shadow-xs hover:bg-[#efc632] transition-colors"
+                className="h-11 px-5 rounded-xl bg-[var(--accent)] text-[#1C1917] text-sm font-bold flex items-center gap-1.5 shadow-xs hover:bg-[var(--accent-hover)] transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 記一筆

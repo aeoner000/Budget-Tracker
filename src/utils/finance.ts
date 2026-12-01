@@ -27,9 +27,11 @@ export function getWeekdayZh(dateStr: string): string {
   return days[date.getDay()];
 }
 
-export function formatDateGroupLabel(dateStr: string): string {
-  const [, m, d] = dateStr.split('-').map(Number);
-  return `${m}月${d}日 ${getWeekdayZh(dateStr)}`;
+export function formatDateGroupLabel(dateStr: string, includeYear = false): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return includeYear
+    ? `${y}年${m}月${d}日 ${getWeekdayZh(dateStr)}`
+    : `${m}月${d}日 ${getWeekdayZh(dateStr)}`;
 }
 
 export function getDaysInMonth(year: number, month: number): number {
@@ -52,7 +54,10 @@ export interface DailyGroup {
   items: Transaction[];
 }
 
-export function groupTransactionsByDate(transactions: Transaction[]): DailyGroup[] {
+export function groupTransactionsByDate(
+  transactions: Transaction[],
+  includeYear = false
+): DailyGroup[] {
   const map = new Map<string, DailyGroup>();
   const sorted = [...transactions].sort((a, b) => {
     if (a.date !== b.date) return b.date.localeCompare(a.date);
@@ -64,7 +69,7 @@ export function groupTransactionsByDate(transactions: Transaction[]): DailyGroup
     if (!group) {
       group = {
         date: tx.date,
-        label: formatDateGroupLabel(tx.date),
+        label: formatDateGroupLabel(tx.date, includeYear),
         expense: 0,
         income: 0,
         items: [],
