@@ -1,0 +1,6 @@
+{
+  "name": "暖日記帳",
+  "description": "簡潔直覺的手機記帳應用程式，支援收支明細、圓餅與長條圖表分析、自訂預算與歷年報告，並整合 AI 財務分析。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
