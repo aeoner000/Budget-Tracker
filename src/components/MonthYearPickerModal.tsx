@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { formatMonthLabel, getCurrentMonthKey } from '../utils/finance';
 
 interface MonthYearPickerModalProps {
   isOpen: boolean;
@@ -15,12 +16,18 @@ export const MonthYearPickerModal: React.FC<MonthYearPickerModalProps> = ({
   onClose,
 }) => {
   const [initYear, initMonth] = selectedMonthKey.split('-').map(Number);
-  const [viewYear, setViewYear] = useState<number>(initYear || 2026);
+  const [viewYear, setViewYear] = useState<number>(initYear || new Date().getFullYear());
+
+  useEffect(() => {
+    if (isOpen && initYear) {
+      setViewYear(initYear);
+    }
+  }, [isOpen, initYear]);
 
   if (!isOpen) return null;
 
   const months = Array.from({ length: 12 }, (_, idx) => idx + 1);
-  const currentMonthKey = '2026-11';
+  const currentMonthKey = getCurrentMonthKey();
 
   return (
     <div
@@ -31,7 +38,7 @@ export const MonthYearPickerModal: React.FC<MonthYearPickerModalProps> = ({
         className="w-full max-w-sm bg-white rounded-3xl shadow-xl border border-stone-200 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-[#F6D24A] px-5 py-3.5 flex items-center justify-between">
+        <div className="bg-[var(--accent)] px-5 py-3.5 flex items-center justify-between">
           <h3 className="text-base font-bold text-[#1C1917]">選擇年月</h3>
           <button
             type="button"
@@ -97,7 +104,7 @@ export const MonthYearPickerModal: React.FC<MonthYearPickerModalProps> = ({
               }}
               className="text-xs font-semibold text-amber-700 hover:text-amber-900 px-3 py-2 rounded-lg hover:bg-amber-50 transition-colors"
             >
-              回到本月 (2026年11月)
+              回到本月 ({formatMonthLabel(currentMonthKey)})
             </button>
             <button
               type="button"

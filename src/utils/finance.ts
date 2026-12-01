@@ -15,6 +15,19 @@ export function getMonthKey(dateStr: string): string {
   return dateStr.slice(0, 7); // YYYY-MM
 }
 
+export function getCurrentMonthKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function getTodayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function formatMonthLabel(monthKey: string): string {
   const [y, m] = monthKey.split('-');
   return `${y}年${Number(m)}月`;

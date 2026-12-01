@@ -30,6 +30,7 @@ import { initAuth } from './services/googleAuth';
 import { LinkedSheetMeta } from './services/googleSheetsSync';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import { ImportUndoSnapshot } from './utils/csvImport';
+import { getCurrentMonthKey, getTodayIsoDate } from './utils/finance';
 import { THEME_OPTIONS } from './utils/localFinanceAnalysis';
 import { APP_VERSION } from './version';
 
@@ -42,6 +43,7 @@ const STORAGE_KEYS = {
   pendingSync: 'warmbook_pending_sync_v1',
   importUndo: 'warmbook_import_undo_v1',
   preferences: 'warmbook_preferences_v1',
+  selectedMonth: 'warmbook_selected_month_v1',
 };
 
 const DEFAULT_PREFERENCES: AppPreferences = {
@@ -110,9 +112,21 @@ function loadInitialTags(): CategoryTag[] {
   return result;
 }
 
+function loadInitialMonthKey(): string {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.selectedMonth);
+    if (saved && /^\d{4}-\d{2}$/.test(saved)) {
+      return saved;
+    }
+  } catch {
+    // ignore
+  }
+  return getCurrentMonthKey();
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<MainTab>('details');
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string>('2026-11');
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(loadInitialMonthKey);
 
   const [transactions, setTransactions] = useState<Transaction[]>(() =>
     loadFromStorage<Transaction[]>(STORAGE_KEYS.transactions, DEFAULT_TRANSACTIONS)
@@ -188,6 +202,14 @@ export default function App() {
       // ignore
     }
   }, [preferences]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.selectedMonth, selectedMonthKey);
+    } catch {
+      // ignore
+    }
+  }, [selectedMonthKey]);
 
   useEffect(() => {
     try {
@@ -387,7 +409,7 @@ export default function App() {
   };
 
   const defaultTxDate =
-    selectedMonthKey === '2026-11' ? '2026-11-30' : `${selectedMonthKey}-01`;
+    selectedMonthKey === getCurrentMonthKey() ? getTodayIsoDate() : `${selectedMonthKey}-01`;
 
   return (
     <div className="h-[100dvh] w-full bg-[#FAF9F6] text-[#1C1917] overflow-hidden flex flex-col lg:flex-row">
