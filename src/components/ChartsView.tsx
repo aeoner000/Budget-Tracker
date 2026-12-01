@@ -280,42 +280,42 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-[#FAF9F6]">
-      {/* Top Year+Month Switcher & Type Toggle */}
-      <div className="bg-[#F6D24A] px-4 lg:px-6 py-2.5 flex items-center justify-between gap-3 shrink-0 border-b border-amber-400/40">
-        <div className="flex items-center gap-1">
+      {/* Top Year+Month Switcher & Type Toggle (50% / 50% split on mobile) */}
+      <div className="bg-[var(--accent)] px-3 sm:px-4 lg:px-6 py-2.5 grid grid-cols-2 lg:flex lg:items-center lg:justify-between gap-2 shrink-0 border-b border-black/10">
+        <div className="flex items-center justify-between min-w-0">
           <button
             type="button"
             onClick={() => onSelectMonth(shiftMonth(selectedMonthKey, -1))}
             aria-label="上個月"
-            className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-black/10 text-[#1C1917]"
+            className="w-8 h-9 rounded-xl flex items-center justify-center hover:bg-black/10 text-[#1C1917] shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={onOpenMonthPicker}
-            className="h-9 px-2.5 rounded-xl hover:bg-black/10 flex items-center gap-1 text-sm font-bold text-[#1C1917] font-num whitespace-nowrap"
+            className="h-9 px-1.5 rounded-xl hover:bg-black/10 flex items-center justify-center gap-1 text-xs sm:text-sm font-bold text-[#1C1917] font-num whitespace-nowrap min-w-0"
           >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>{formatMonthLabel(selectedMonthKey)}</span>
-            <ChevronDown className="w-3.5 h-3.5" />
+            <Calendar className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
+            <span className="truncate">{formatMonthLabel(selectedMonthKey)}</span>
+            <ChevronDown className="w-3.5 h-3.5 shrink-0" />
           </button>
           <button
             type="button"
             onClick={() => onSelectMonth(shiftMonth(selectedMonthKey, 1))}
             aria-label="下個月"
-            className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-black/10 text-[#1C1917]"
+            className="w-8 h-9 rounded-xl flex items-center justify-center hover:bg-black/10 text-[#1C1917] shrink-0"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-2 rounded-xl border border-[#1C1917] overflow-hidden w-32 shrink-0">
+        <div className="grid grid-cols-2 rounded-xl border border-[#1C1917] overflow-hidden w-full lg:w-36 shrink-0">
           <button
             type="button"
             onClick={() => setTxType('expense')}
             className={`h-8 text-xs font-bold transition-colors ${
-              txType === 'expense' ? 'bg-[#1C1917] text-[#F6D24A]' : 'text-[#1C1917]'
+              txType === 'expense' ? 'bg-[#1C1917] text-[var(--accent)]' : 'text-[#1C1917]'
             }`}
           >
             支出
@@ -324,7 +324,7 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
             type="button"
             onClick={() => setTxType('income')}
             className={`h-8 text-xs font-bold transition-colors ${
-              txType === 'income' ? 'bg-[#1C1917] text-[#F6D24A]' : 'text-[#1C1917]'
+              txType === 'income' ? 'bg-[#1C1917] text-[var(--accent)]' : 'text-[#1C1917]'
             }`}
           >
             收入
@@ -472,7 +472,7 @@ export const ChartsView: React.FC<ChartsViewProps> = ({
                       </div>
                       <div className="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-[#F6D24A] rounded-full transition-all duration-300"
+                          className="h-full bg-[var(--accent)] rounded-full transition-all duration-300"
                           style={{ width: `${barWidth}%` }}
                         />
                       </div>

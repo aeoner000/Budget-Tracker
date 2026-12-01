@@ -1,6 +1,14 @@
-export type MainTab = 'details' | 'charts' | 'reports';
+export type MainTab = 'details' | 'charts' | 'reports' | 'mine';
 
 export type TransactionType = 'expense' | 'income';
+
+export type FontSizeScale = 'compact' | 'normal' | 'large';
+
+export interface AppPreferences {
+  fontSize: FontSizeScale;
+  themeColorId: string;
+  lastUserEmail?: string;
+}
 
 export interface CategoryTag {
   id: string;
@@ -26,6 +34,7 @@ export interface BudgetConfig {
 }
 
 export interface AIAnalysisResult {
+  source?: 'ai' | 'local';
   summary: string;
   highlights: string[];
   overspendingAlerts: string[];

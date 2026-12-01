@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
-  Bot,
   Calendar,
   ChevronRight,
+  HeartPulse,
   SlidersHorizontal,
 } from 'lucide-react';
 import { BudgetConfig, CategoryTag, Transaction } from '../types';
@@ -109,14 +109,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="h-full flex flex-col overflow-hidden bg-[#FAF9F6]">
       {/* Top Sub-Navigation Bar */}
-      <div className="bg-[#F6D24A] px-4 lg:px-6 py-2.5 flex items-center justify-between gap-2 shrink-0 border-b border-amber-400/40">
+      <div className="bg-[var(--accent)] px-4 lg:px-6 py-2.5 flex items-center justify-between gap-2 shrink-0 border-b border-black/10">
         <div className="flex items-center bg-black/10 p-1 rounded-xl">
           <button
             type="button"
             onClick={() => setSubTab('overview')}
             className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'overview'
-                ? 'bg-[#1C1917] text-[#F6D24A]'
+                ? 'bg-[#1C1917] text-[var(--accent)]'
                 : 'text-[#1C1917] hover:bg-black/5'
             }`}
           >
@@ -127,7 +127,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             onClick={() => setSubTab('history')}
             className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'history'
-                ? 'bg-[#1C1917] text-[#F6D24A]'
+                ? 'bg-[#1C1917] text-[var(--accent)]'
                 : 'text-[#1C1917] hover:bg-black/5'
             }`}
           >
@@ -138,7 +138,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             onClick={() => setSubTab('budgets')}
             className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'budgets'
-                ? 'bg-[#1C1917] text-[#F6D24A]'
+                ? 'bg-[#1C1917] text-[var(--accent)]'
                 : 'text-[#1C1917] hover:bg-black/5'
             }`}
           >
@@ -151,8 +151,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           onClick={onOpenAIAnalysis}
           className="h-9 px-3 rounded-xl bg-white text-[#1C1917] text-xs font-bold flex items-center gap-1.5 shadow-2xs hover:bg-stone-50 transition-colors whitespace-nowrap shrink-0"
         >
-          <Bot className="w-4 h-4 text-amber-600" />
-          AI 分析
+          <HeartPulse className="w-4 h-4 text-amber-600" />
+          一鍵分析
         </button>
       </div>
 

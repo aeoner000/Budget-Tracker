@@ -1,21 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { User } from 'firebase/auth';
+import { User as FirebaseUser } from 'firebase/auth';
 import {
-  Bot,
   ClipboardList,
   Cloud,
   CloudOff,
   FileSpreadsheet,
   FileText,
+  HeartPulse,
   PieChart,
   Plus,
+  Search,
   Tags,
+  User,
 } from 'lucide-react';
-import { BudgetConfig, CategoryTag, MainTab, Transaction } from './types';
+import { AppPreferences, BudgetConfig, CategoryTag, FontSizeScale, MainTab, Transaction } from './types';
 import { DEFAULT_BUDGETS, DEFAULT_TAGS, DEFAULT_TRANSACTIONS } from './data/defaults';
 import { DetailsView } from './components/DetailsView';
 import { ChartsView } from './components/ChartsView';
 import { ReportsView } from './components/ReportsView';
+import { MineView } from './components/MineView';
 import { TransactionSheet } from './components/TransactionSheet';
 import { TagManagerSheet } from './components/TagManagerSheet';
 import { MonthYearPickerModal } from './components/MonthYearPickerModal';
@@ -27,6 +30,7 @@ import { initAuth } from './services/googleAuth';
 import { LinkedSheetMeta } from './services/googleSheetsSync';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import { ImportUndoSnapshot } from './utils/csvImport';
+import { THEME_OPTIONS } from './utils/localFinanceAnalysis';
 import { APP_VERSION } from './version';
 
 const STORAGE_KEYS = {
@@ -37,6 +41,19 @@ const STORAGE_KEYS = {
   linkedSheet: 'warmbook_google_sheet_v1',
   pendingSync: 'warmbook_pending_sync_v1',
   importUndo: 'warmbook_import_undo_v1',
+  preferences: 'warmbook_preferences_v1',
+};
+
+const DEFAULT_PREFERENCES: AppPreferences = {
+  fontSize: 'normal',
+  themeColorId: 'sunny',
+  lastUserEmail: '',
+};
+
+const FONT_SIZE_PX: Record<FontSizeScale, string> = {
+  compact: '14px',
+  normal: '16px',
+  large: '18px',
 };
 
 function loadFromStorage<T>(key: string, fallback: T): T {
@@ -109,6 +126,11 @@ export default function App() {
   );
   const [showUndoBanner, setShowUndoBanner] = useState(false);
 
+  const [preferences, setPreferences] = useState<AppPreferences>(() =>
+    loadFromStorage<AppPreferences>(STORAGE_KEYS.preferences, DEFAULT_PREFERENCES)
+  );
+  const [searchOpen, setSearchOpen] = useState(false);
+
   // Modals / Sheets
   const [txSheetOpen, setTxSheetOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -120,7 +142,7 @@ export default function App() {
 
   // Google Drive / Sheets Auth & Sync State
   const isOnline = useOnlineStatus();
-  const [googleUser, setGoogleUser] = useState<User | null>(null);
+  const [googleUser, setGoogleUser] = useState<FirebaseUser | null>(null);
   const [hasGoogleToken, setHasGoogleToken] = useState(false);
   const [googleAuthError, setGoogleAuthError] = useState('');
   const [linkedSheet, setLinkedSheet] = useState<LinkedSheetMeta | null>(() =>
@@ -137,10 +159,16 @@ export default function App() {
         setGoogleUser(user);
         setHasGoogleToken(true);
         setGoogleAuthError('');
+        if (user?.email) {
+          setPreferences((prev) => ({ ...prev, lastUserEmail: user.email || prev.lastUserEmail }));
+        }
       },
       (user) => {
         setGoogleUser(user);
         setHasGoogleToken(false);
+        if (user?.email) {
+          setPreferences((prev) => ({ ...prev, lastUserEmail: user.email || prev.lastUserEmail }));
+        }
       },
       (msg) => {
         setGoogleAuthError(msg);
@@ -148,6 +176,18 @@ export default function App() {
     );
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    const theme = THEME_OPTIONS.find((t) => t.id === preferences.themeColorId) || THEME_OPTIONS[0];
+    document.documentElement.style.setProperty('--accent', theme.accent);
+    document.documentElement.style.setProperty('--accent-hover', theme.accentHover);
+    document.documentElement.style.fontSize = FONT_SIZE_PX[preferences.fontSize] || '16px';
+    try {
+      localStorage.setItem(STORAGE_KEYS.preferences, JSON.stringify(preferences));
+    } catch {
+      // ignore
+    }
+  }, [preferences]);
 
   useEffect(() => {
     try {
@@ -323,6 +363,19 @@ export default function App() {
     setShowUndoBanner(false);
   };
 
+  const handleUpdatePreferences = (patch: Partial<AppPreferences>) => {
+    setPreferences((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleToggleTopSearch = () => {
+    if (activeTab !== 'details') {
+      setActiveTab('details');
+      setSearchOpen(true);
+    } else {
+      setSearchOpen((prev) => !prev);
+    }
+  };
+
   const openNewTransaction = () => {
     setEditingTx(null);
     setTxSheetOpen(true);
@@ -349,7 +402,7 @@ export default function App() {
           <button
             type="button"
             onClick={openNewTransaction}
-            className="w-full h-12 rounded-2xl bg-[#F6D24A] hover:bg-[#efc632] text-[#1C1917] font-bold text-sm flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-all"
+            className="w-full h-12 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[#1C1917] font-bold text-sm flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-all"
           >
             <Plus className="w-5 h-5 stroke-[2.5]" />
             記一筆明細
@@ -361,7 +414,7 @@ export default function App() {
               onClick={() => setActiveTab('details')}
               className={`w-full h-11 px-3.5 rounded-xl flex items-center gap-3 text-sm font-bold transition-colors ${
                 activeTab === 'details'
-                  ? 'bg-[#1C1917] text-[#F6D24A]'
+                  ? 'bg-[#1C1917] text-[var(--accent)]'
                   : 'text-stone-600 hover:bg-stone-100 hover:text-[#1C1917]'
               }`}
             >
@@ -373,7 +426,7 @@ export default function App() {
               onClick={() => setActiveTab('charts')}
               className={`w-full h-11 px-3.5 rounded-xl flex items-center gap-3 text-sm font-bold transition-colors ${
                 activeTab === 'charts'
-                  ? 'bg-[#1C1917] text-[#F6D24A]'
+                  ? 'bg-[#1C1917] text-[var(--accent)]'
                   : 'text-stone-600 hover:bg-stone-100 hover:text-[#1C1917]'
               }`}
             >
@@ -385,12 +438,24 @@ export default function App() {
               onClick={() => setActiveTab('reports')}
               className={`w-full h-11 px-3.5 rounded-xl flex items-center gap-3 text-sm font-bold transition-colors ${
                 activeTab === 'reports'
-                  ? 'bg-[#1C1917] text-[#F6D24A]'
+                  ? 'bg-[#1C1917] text-[var(--accent)]'
                   : 'text-stone-600 hover:bg-stone-100 hover:text-[#1C1917]'
               }`}
             >
               <ClipboardList className="w-4 h-4" />
               報告
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('mine')}
+              className={`w-full h-11 px-3.5 rounded-xl flex items-center gap-3 text-sm font-bold transition-colors ${
+                activeTab === 'mine'
+                  ? 'bg-[#1C1917] text-[var(--accent)]'
+                  : 'text-stone-600 hover:bg-stone-100 hover:text-[#1C1917]'
+              }`}
+            >
+              <User className="w-4 h-4" />
+              我的
             </button>
           </nav>
         </div>
@@ -437,58 +502,48 @@ export default function App() {
             onClick={() => setAiModalOpen(true)}
             className="w-full h-11 px-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold flex items-center gap-2.5 transition-colors"
           >
-            <Bot className="w-4 h-4 text-[#F6D24A]" />
-            AI 財務健檢分析
+            <HeartPulse className="w-4 h-4 text-[var(--accent)]" />
+            一鍵財務健檢
           </button>
         </div>
       </aside>
 
       {/* Mobile Top Bar (Compact 48px height, adheres strictly to <15% sticky cap) */}
-      <header className="lg:hidden h-12 bg-[#F6D24A] px-2.5 flex items-center justify-between gap-1 shrink-0">
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => setTagManagerOpen(true)}
-            aria-label="自訂類別設定"
-            className="h-9 px-2 rounded-xl flex items-center gap-1 text-xs font-bold text-[#1C1917] hover:bg-black/10 whitespace-nowrap"
-          >
-            <Tags className="w-4 h-4" />
-            <span>類別</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setGoogleSyncOpen(true)}
-            aria-label="Google 雲端試算表"
-            className="h-9 px-2 rounded-xl flex items-center gap-1 text-xs font-bold text-[#1C1917] hover:bg-black/10 whitespace-nowrap"
-          >
-            {isOnline ? (
-              <Cloud className="w-4 h-4" />
-            ) : (
-              <CloudOff className="w-4 h-4" />
-            )}
-            <span>{googleUser && hasGoogleToken ? (pendingSync ? '待同步' : '雲端') : '登入'}</span>
-          </button>
-        </div>
-
-        <div className="flex items-baseline gap-1 min-w-0">
-          <span className="text-sm font-extrabold tracking-tight text-[#1C1917] whitespace-nowrap truncate">
-            暖日記帳
-          </span>
-          <span className="text-[10px] font-bold text-[#1C1917]/60 font-num shrink-0">
-            {APP_VERSION}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          <PWAInstallButton variant="mobile" />
+      <header className="lg:hidden h-12 bg-[var(--accent)] px-3 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-baseline gap-1 min-w-0">
+            <span className="text-lg font-extrabold tracking-tight text-[#1C1917] whitespace-nowrap">
+              暖日記帳
+            </span>
+            <span className="text-[10px] font-bold text-[#1C1917]/60 font-num shrink-0">
+              {APP_VERSION}
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => setAiModalOpen(true)}
-            aria-label="AI 財務分析"
-            className="h-9 px-2 rounded-xl bg-[#1C1917] text-[#F6D24A] flex items-center gap-1 text-xs font-bold hover:bg-stone-800 whitespace-nowrap"
+            aria-label="一鍵財務健檢分析"
+            className="h-8 px-2.5 rounded-xl bg-[#1C1917] text-[var(--accent)] flex items-center gap-1 text-xs font-bold hover:bg-stone-800 whitespace-nowrap shrink-0"
           >
-            <Bot className="w-3.5 h-3.5" />
-            <span>AI</span>
+            <HeartPulse className="w-3.5 h-3.5" />
+            <span>一鍵分析</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <PWAInstallButton variant="mobile" />
+          <button
+            type="button"
+            onClick={handleToggleTopSearch}
+            aria-label="搜尋記帳明細"
+            className={`h-8 px-2.5 rounded-xl flex items-center gap-1 text-xs font-bold whitespace-nowrap transition-colors ${
+              searchOpen && activeTab === 'details'
+                ? 'bg-[#1C1917] text-[var(--accent)]'
+                : 'bg-black/10 text-[#1C1917] hover:bg-black/15'
+            }`}
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>搜尋</span>
           </button>
         </div>
       </header>
@@ -501,12 +556,13 @@ export default function App() {
               selectedMonthKey={selectedMonthKey}
               transactions={transactions}
               tags={tags}
+              searchOpen={searchOpen}
+              onCloseSearch={() => setSearchOpen(false)}
               lastImportUndo={lastImportUndo}
               showUndoBanner={showUndoBanner}
               onOpenMonthPicker={() => setMonthPickerOpen(true)}
               onEditTransaction={openEditTransaction}
               onAddNew={openNewTransaction}
-              onOpenCsvImport={() => setCsvImportOpen(true)}
               onUndoLastImport={handleUndoLastImport}
               onDismissUndoBanner={() => setShowUndoBanner(false)}
             />
@@ -532,13 +588,32 @@ export default function App() {
               onOpenAIAnalysis={() => setAiModalOpen(true)}
             />
           )}
+          {activeTab === 'mine' && (
+            <MineView
+              user={googleUser}
+              hasGoogleToken={hasGoogleToken}
+              isOnline={isOnline}
+              pendingSync={pendingSync}
+              linkedSheet={linkedSheet}
+              tags={tags}
+              transactionCount={transactions.length}
+              lastImportUndo={lastImportUndo}
+              preferences={preferences}
+              onUpdatePreferences={handleUpdatePreferences}
+              onOpenGoogleSync={() => setGoogleSyncOpen(true)}
+              onOpenCsvImport={() => setCsvImportOpen(true)}
+              onUndoLastImport={handleUndoLastImport}
+              onOpenTagManager={() => setTagManagerOpen(true)}
+              onOpenAIAnalysis={() => setAiModalOpen(true)}
+            />
+          )}
         </div>
       </main>
 
       {/* Mobile Fixed Bottom Navigation Bar (60px height) */}
       <nav
         aria-label="底部功能列"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] bg-white/95 backdrop-blur-md border-t border-stone-200 grid grid-cols-4 items-center px-2"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] bg-white/95 backdrop-blur-md border-t border-stone-200 grid grid-cols-5 items-center px-1"
       >
         <button
           type="button"
@@ -571,7 +646,7 @@ export default function App() {
             type="button"
             onClick={openNewTransaction}
             aria-label="新增記帳明細"
-            className="w-12 h-12 -mt-4 rounded-full bg-[#F6D24A] text-[#1C1917] shadow-md border-4 border-white flex items-center justify-center active:scale-95 transition-transform"
+            className="w-12 h-12 -mt-4 rounded-full bg-[var(--accent)] text-[#1C1917] shadow-md border-4 border-white flex items-center justify-center active:scale-95 transition-transform"
           >
             <Plus className="w-6 h-6 stroke-[2.6]" />
           </button>
@@ -588,6 +663,19 @@ export default function App() {
             className={`w-5 h-5 ${activeTab === 'reports' ? 'text-amber-500 stroke-[2.4]' : ''}`}
           />
           <span className="text-[11px] font-bold">報告</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('mine')}
+          className={`h-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
+            activeTab === 'mine' ? 'text-[#1C1917]' : 'text-stone-400 hover:text-stone-600'
+          }`}
+        >
+          <User
+            className={`w-5 h-5 ${activeTab === 'mine' ? 'text-amber-500 stroke-[2.4]' : ''}`}
+          />
+          <span className="text-[11px] font-bold">我的</span>
         </button>
       </nav>
 
@@ -648,6 +736,9 @@ export default function App() {
         onAuthUpdated={(user, tokenReady) => {
           setGoogleUser(user);
           setHasGoogleToken(tokenReady);
+          if (user?.email) {
+            setPreferences((prev) => ({ ...prev, lastUserEmail: user.email || prev.lastUserEmail }));
+          }
         }}
         onClearAuthError={() => setGoogleAuthError('')}
         onSheetLinked={(meta) => setLinkedSheet(meta)}

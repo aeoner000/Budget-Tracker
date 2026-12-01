@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, FileSpreadsheet, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { ChevronDown, Plus, RotateCcw, X } from 'lucide-react';
 import { CategoryTag, Transaction } from '../types';
 import { formatMoney, getMonthKey, groupTransactionsByDate } from '../utils/finance';
 import { CategoryIcon } from '../utils/icons';
@@ -9,12 +9,13 @@ interface DetailsViewProps {
   selectedMonthKey: string;
   transactions: Transaction[];
   tags: CategoryTag[];
+  searchOpen: boolean;
+  onCloseSearch: () => void;
   lastImportUndo?: ImportUndoSnapshot | null;
   showUndoBanner?: boolean;
   onOpenMonthPicker: () => void;
   onEditTransaction: (tx: Transaction) => void;
   onAddNew: () => void;
-  onOpenCsvImport?: () => void;
   onUndoLastImport?: () => void;
   onDismissUndoBanner?: () => void;
 }
@@ -23,16 +24,16 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
   selectedMonthKey,
   transactions,
   tags,
+  searchOpen,
+  onCloseSearch,
   lastImportUndo,
   showUndoBanner = false,
   onOpenMonthPicker,
   onEditTransaction,
   onAddNew,
-  onOpenCsvImport,
   onUndoLastImport,
   onDismissUndoBanner,
 }) => {
-  const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
 
   const [yearStr, monthStr] = selectedMonthKey.split('-');
@@ -67,40 +68,40 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
 
   return (
     <div className="h-full flex flex-col bg-[#FAF9F6]">
-      {/* Sunny Yellow Month & KPI Summary Header */}
-      <div className="bg-[#F6D24A] px-4 lg:px-6 pt-3 pb-3.5 shrink-0 border-b border-amber-400/40">
-        <div className="flex items-center justify-between gap-4">
+      {/* Theme Accent Month & KPI Summary Header */}
+      <div className="bg-[var(--accent)] px-3.5 sm:px-4 lg:px-6 pt-2.5 pb-3 shrink-0 border-b border-black/10">
+        <div className="flex items-center gap-2.5 sm:gap-4">
           <button
             type="button"
             onClick={onOpenMonthPicker}
-            className="text-left pr-3 py-1 rounded-xl hover:bg-black/5 transition-colors shrink-0"
+            className="text-left pr-1.5 py-1 rounded-xl hover:bg-black/5 transition-colors shrink-0"
           >
             <div className="text-[11px] font-semibold text-[#1C1917]/70 font-num">{yearStr}年</div>
-            <div className="flex items-center gap-0.5 text-xl font-extrabold text-[#1C1917] font-num leading-tight">
+            <div className="flex items-center gap-0.5 text-lg sm:text-xl font-extrabold text-[#1C1917] font-num leading-tight whitespace-nowrap">
               <span>{Number(monthStr)}月</span>
-              <ChevronDown className="w-4 h-4 mt-0.5" />
+              <ChevronDown className="w-4 h-4 mt-0.5 shrink-0" />
             </div>
           </button>
 
-          <div className="h-9 w-px bg-[#1C1917]/15 shrink-0" />
+          <div className="h-8 w-px bg-[#1C1917]/15 shrink-0" />
 
-          <div className="flex-1 grid grid-cols-3 gap-2">
-            <div>
+          <div className="flex-1 min-w-0 grid grid-cols-3 gap-1.5 sm:gap-3">
+            <div className="min-w-0">
               <div className="text-[11px] font-medium text-[#1C1917]/70">支出</div>
-              <div className="text-base lg:text-lg font-bold text-[#1C1917] font-num truncate">
+              <div className="text-sm sm:text-base lg:text-lg font-bold text-[#1C1917] font-num whitespace-nowrap">
                 {formatMoney(totals.expense)}
               </div>
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="text-[11px] font-medium text-[#1C1917]/70">收入</div>
-              <div className="text-base lg:text-lg font-bold text-[#1C1917] font-num truncate">
+              <div className="text-sm sm:text-base lg:text-lg font-bold text-[#1C1917] font-num whitespace-nowrap">
                 {formatMoney(totals.income)}
               </div>
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="text-[11px] font-medium text-[#1C1917]/70">結餘</div>
               <div
-                className={`text-base lg:text-lg font-bold font-num truncate ${
+                className={`text-sm sm:text-base lg:text-lg font-bold font-num whitespace-nowrap ${
                   totals.balance < 0 ? 'text-rose-700' : 'text-[#1C1917]'
                 }`}
               >
@@ -108,45 +109,29 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
               </div>
             </div>
           </div>
-
-          <div className="flex items-center gap-0.5 shrink-0">
-            {onOpenCsvImport && (
-              <button
-                type="button"
-                onClick={onOpenCsvImport}
-                aria-label="匯入 CSV / 表格"
-                title="匯入 CSV / 表格"
-                className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-black/10 text-[#1C1917] transition-colors shrink-0"
-              >
-                <FileSpreadsheet className="w-4 h-4" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setSearchOpen((v) => !v);
-                if (searchOpen) setQuery('');
-              }}
-              aria-label="搜尋明細"
-              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
-                searchOpen ? 'bg-[#1C1917] text-[#F6D24A]' : 'hover:bg-black/10 text-[#1C1917]'
-              }`}
-            >
-              {searchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
-            </button>
-          </div>
         </div>
 
         {searchOpen && (
-          <div className="mt-2.5">
+          <div className="mt-2.5 flex items-center gap-2">
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜尋備註、類別名稱或金額..."
               autoFocus
-              className="w-full h-10 px-3.5 rounded-xl bg-white/95 text-sm text-[#1C1917] placeholder:text-stone-400 focus:outline-none shadow-2xs"
+              className="flex-1 h-10 px-3.5 rounded-xl bg-white/95 text-sm text-[#1C1917] placeholder:text-stone-400 focus:outline-none shadow-2xs"
             />
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                onCloseSearch();
+              }}
+              aria-label="關閉搜尋"
+              className="w-10 h-10 rounded-xl bg-black/10 hover:bg-black/15 text-[#1C1917] flex items-center justify-center shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
       </div>

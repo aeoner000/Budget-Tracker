@@ -2,6 +2,8 @@
 
 @layer base {
   :root {
+    --accent: #F6D24A;
+    --accent-hover: #efc632;
     font-family: 'Plus Jakarta Sans', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
