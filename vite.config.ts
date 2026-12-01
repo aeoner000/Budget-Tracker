@@ -6,11 +6,8 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
-  const rawBase = process.env.VITE_BASE_PATH || '/';
-  const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
-
   return {
-    base,
+    base: '/Budget-Tracker/',
     plugins: [
       react(),
       tailwindcss(),
@@ -24,7 +21,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: base,
+          id: '/Budget-Tracker/',
           name: '暖日記帳',
           short_name: '暖日記帳',
           description: '簡潔直覺的手機記帳應用程式，支援收支明細、圓餅與長條圖表分析、自訂預算與歷年報告，並整合 AI 財務分析。',
@@ -32,23 +29,23 @@ export default defineConfig(() => {
           background_color: '#FAF9F6',
           display: 'standalone',
           orientation: 'portrait',
-          start_url: base,
-          scope: base,
+          start_url: '/Budget-Tracker/',
+          scope: '/Budget-Tracker/',
           icons: [
             {
-              src: `${base}pwa-192x192.png`,
+              src: '/Budget-Tracker/pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: `${base}pwa-512x512.png`,
+              src: '/Budget-Tracker/pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: `${base}pwa-maskable-512x512.png`,
+              src: '/Budget-Tracker/pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
