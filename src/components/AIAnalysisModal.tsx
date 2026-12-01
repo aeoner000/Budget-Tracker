@@ -80,6 +80,16 @@ export const AIAnalysisModal: React.FC<AIAnalysisModalProps> = ({
         }),
       });
 
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        if (res.status === 404 || res.status === 405) {
+          throw new Error(
+            '目前的靜態網頁託管環境（如 GitHub Pages）未啟動後端伺服器，無法執行伺服器端 AI 分析；記帳明細、圖表、預算與 Google 試算表同步功能皆可正常離線與線上使用。'
+          );
+        }
+        throw new Error(`伺服器回應異常 (${res.status})`);
+      }
+
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'AI 分析失敗，請稍後再試');

@@ -22,9 +22,14 @@ export const PWAInstallButton: React.FC<{ variant?: 'mobile' | 'desktop' }> = ({
     setShowGuide(true);
   };
 
+  const currentAppUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : '';
+
   const handleCopyUrl = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.origin);
+      await navigator.clipboard.writeText(currentAppUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -125,7 +130,7 @@ export const PWAInstallButton: React.FC<{ variant?: 'mobile' | 'desktop' }> = ({
 
               <div className="p-3 rounded-2xl bg-[#FAF9F6] border border-stone-200 flex items-center justify-between gap-2">
                 <span className="text-xs text-stone-500 truncate font-num">
-                  {typeof window !== 'undefined' ? window.location.origin : ''}
+                  {currentAppUrl}
                 </span>
                 <button
                   type="button"
