@@ -1,25 +1,36 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, Plus, Search, X } from 'lucide-react';
+import { ChevronDown, FileSpreadsheet, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { CategoryTag, Transaction } from '../types';
 import { formatMoney, getMonthKey, groupTransactionsByDate } from '../utils/finance';
 import { CategoryIcon } from '../utils/icons';
+import { ImportUndoSnapshot } from '../utils/csvImport';
 
 interface DetailsViewProps {
   selectedMonthKey: string;
   transactions: Transaction[];
   tags: CategoryTag[];
+  lastImportUndo?: ImportUndoSnapshot | null;
+  showUndoBanner?: boolean;
   onOpenMonthPicker: () => void;
   onEditTransaction: (tx: Transaction) => void;
   onAddNew: () => void;
+  onOpenCsvImport?: () => void;
+  onUndoLastImport?: () => void;
+  onDismissUndoBanner?: () => void;
 }
 
 export const DetailsView: React.FC<DetailsViewProps> = ({
   selectedMonthKey,
   transactions,
   tags,
+  lastImportUndo,
+  showUndoBanner = false,
   onOpenMonthPicker,
   onEditTransaction,
   onAddNew,
+  onOpenCsvImport,
+  onUndoLastImport,
+  onDismissUndoBanner,
 }) => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -98,19 +109,32 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSearchOpen((v) => !v);
-              if (searchOpen) setQuery('');
-            }}
-            aria-label="搜尋明細"
-            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
-              searchOpen ? 'bg-[#1C1917] text-[#F6D24A]' : 'hover:bg-black/10 text-[#1C1917]'
-            }`}
-          >
-            {searchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
-          </button>
+          <div className="flex items-center gap-0.5 shrink-0">
+            {onOpenCsvImport && (
+              <button
+                type="button"
+                onClick={onOpenCsvImport}
+                aria-label="匯入 CSV / 表格"
+                title="匯入 CSV / 表格"
+                className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-black/10 text-[#1C1917] transition-colors shrink-0"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen((v) => !v);
+                if (searchOpen) setQuery('');
+              }}
+              aria-label="搜尋明細"
+              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
+                searchOpen ? 'bg-[#1C1917] text-[#F6D24A]' : 'hover:bg-black/10 text-[#1C1917]'
+              }`}
+            >
+              {searchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
 
         {searchOpen && (
@@ -126,6 +150,35 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Quick Undo Banner right after CSV import */}
+      {showUndoBanner && lastImportUndo && onUndoLastImport && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 lg:px-6 py-2.5 flex items-center justify-between gap-2 shrink-0">
+          <span className="text-xs font-medium text-amber-900 truncate">
+            已匯入 {lastImportUndo.importedCount} 筆明細，發現內容有誤嗎？
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onUndoLastImport}
+              className="h-8 px-2.5 rounded-lg bg-[#1C1917] text-[#F6D24A] text-xs font-bold flex items-center gap-1 hover:bg-stone-800"
+            >
+              <RotateCcw className="w-3 h-3" />
+              撤銷匯入
+            </button>
+            {onDismissUndoBanner && (
+              <button
+                type="button"
+                onClick={onDismissUndoBanner}
+                aria-label="關閉提示"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-stone-500 hover:bg-amber-100"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Scrollable Daily Grouped Transactions */}
       <div className="flex-1 min-h-0 overflow-y-auto pb-20 lg:pb-6">

@@ -1,4 +1,11 @@
 import { BudgetConfig, CategoryTag, Transaction } from '../types';
+import { DEFAULT_TAGS } from '../data/defaults';
+import {
+  autoClassifyTag,
+  normalizeAmountValue,
+  normalizeDateString,
+  normalizeTypeValue,
+} from '../utils/csvImport';
 
 export const SPREADSHEET_TITLE = '暖日記帳_雲端備份';
 const SHEET_TABS = {
@@ -241,18 +248,6 @@ export async function loadFromGoogleSheet(
   const rawTags = findValues(SHEET_TABS.tags);
   const rawBudgets = findValues(SHEET_TABS.budgets);
 
-  const transactions: Transaction[] = rawTx
-    .filter((row) => row[0] && row[1] && row[5] !== undefined)
-    .map((row) => ({
-      id: String(row[0]),
-      date: String(row[1]),
-      type: row[2] === '收入' || row[2] === 'income' ? 'income' : 'expense',
-      tagId: String(row[4] || 'other_exp'),
-      amount: Number(row[5]) || 0,
-      note: String(row[6] || ''),
-      createdAt: Number(row[7]) || Date.now(),
-    }));
-
   const tags: CategoryTag[] = rawTags
     .filter((row) => row[0] && row[1])
     .map((row) => ({
@@ -262,6 +257,36 @@ export async function loadFromGoogleSheet(
       iconKey: String(row[3] || 'other'),
       color: String(row[4] || '#64748B'),
     }));
+
+  const resolverTags = tags.length > 0 ? tags : DEFAULT_TAGS;
+  const tagIdSet = new Set(resolverTags.map((t) => t.id));
+
+  const transactions: Transaction[] = rawTx
+    .filter((row) => row[1] && row[5] !== undefined)
+    .map((row, idx) => {
+      const type = normalizeTypeValue(String(row[2] || ''));
+      const rawDate = String(row[1] || '');
+      const normalizedDate = normalizeDateString(rawDate) || rawDate;
+      const { amount } = normalizeAmountValue(String(row[5] ?? '0'));
+      const rawCategoryName = String(row[3] || '').trim();
+      const rawTagId = String(row[4] || '').trim();
+      const note = String(row[6] || '').trim();
+
+      let resolvedTagId = rawTagId;
+      if (!resolvedTagId || !tagIdSet.has(resolvedTagId)) {
+        resolvedTagId = autoClassifyTag(type, rawCategoryName, note, resolverTags).tagId;
+      }
+
+      return {
+        id: String(row[0] || `sheet-${Date.now()}-${idx}`),
+        date: normalizedDate,
+        type,
+        tagId: resolvedTagId || (type === 'income' ? 'other_inc' : 'other_exp'),
+        amount,
+        note,
+        createdAt: Number(row[7]) || Date.now(),
+      };
+    });
 
   const budgets: BudgetConfig = {
     monthlyTotalBudget: 0,

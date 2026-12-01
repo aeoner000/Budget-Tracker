@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Cloud,
   CloudOff,
+  FileSpreadsheet,
   FileText,
   PieChart,
   Plus,
@@ -21,17 +22,21 @@ import { MonthYearPickerModal } from './components/MonthYearPickerModal';
 import { AIAnalysisModal } from './components/AIAnalysisModal';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { GoogleSyncSheet } from './components/GoogleSyncSheet';
+import { CsvImportSheet } from './components/CsvImportSheet';
 import { initAuth } from './services/googleAuth';
 import { LinkedSheetMeta } from './services/googleSheetsSync';
 import { useOnlineStatus } from './hooks/usePWAInstall';
+import { ImportUndoSnapshot } from './utils/csvImport';
 import { APP_VERSION } from './version';
 
 const STORAGE_KEYS = {
   transactions: 'warmbook_transactions_v1',
   tags: 'warmbook_tags_v1',
+  tagsPresetV2: 'warmbook_tags_preset_v2',
   budgets: 'warmbook_budgets_v1',
   linkedSheet: 'warmbook_google_sheet_v1',
   pendingSync: 'warmbook_pending_sync_v1',
+  importUndo: 'warmbook_import_undo_v1',
 };
 
 function loadFromStorage<T>(key: string, fallback: T): T {
@@ -44,6 +49,50 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function loadInitialTags(): CategoryTag[] {
+  const saved = loadFromStorage<CategoryTag[] | null>(STORAGE_KEYS.tags, null);
+  if (!saved || saved.length === 0) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.tagsPresetV2, '1');
+    } catch {
+      // ignore
+    }
+    return DEFAULT_TAGS;
+  }
+
+  let migrated = false;
+  try {
+    migrated = localStorage.getItem(STORAGE_KEYS.tagsPresetV2) === '1';
+  } catch {
+    migrated = false;
+  }
+
+  if (migrated) return saved;
+
+  // Upgrade existing users once to include all 33 expense + 7 income default tags while keeping custom tags
+  const defaultById = new Map(DEFAULT_TAGS.map((t) => [t.id, t]));
+  const mergedDefaults = DEFAULT_TAGS.map((def) => {
+    const existing = saved.find((s) => s.id === def.id);
+    if (!existing) return def;
+    // Update legacy default labels if untouched
+    if (def.id === 'salary' && existing.name === '薪資') return { ...existing, name: '薪水' };
+    if (def.id === 'invest' && existing.name === '投資') return { ...existing, name: '理財' };
+    return existing;
+  });
+  const extraCustom = saved.filter(
+    (s) => !defaultById.has(s.id) && s.id !== 'travel_card' && s.id !== 'bonus'
+  );
+  const result = [...mergedDefaults, ...extraCustom];
+
+  try {
+    localStorage.setItem(STORAGE_KEYS.tagsPresetV2, '1');
+    localStorage.setItem(STORAGE_KEYS.tags, JSON.stringify(result));
+  } catch {
+    // ignore
+  }
+  return result;
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<MainTab>('details');
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>('2026-11');
@@ -51,12 +100,14 @@ export default function App() {
   const [transactions, setTransactions] = useState<Transaction[]>(() =>
     loadFromStorage<Transaction[]>(STORAGE_KEYS.transactions, DEFAULT_TRANSACTIONS)
   );
-  const [tags, setTags] = useState<CategoryTag[]>(() =>
-    loadFromStorage<CategoryTag[]>(STORAGE_KEYS.tags, DEFAULT_TAGS)
-  );
+  const [tags, setTags] = useState<CategoryTag[]>(loadInitialTags);
   const [budgets, setBudgets] = useState<BudgetConfig>(() =>
     loadFromStorage<BudgetConfig>(STORAGE_KEYS.budgets, DEFAULT_BUDGETS)
   );
+  const [lastImportUndo, setLastImportUndo] = useState<ImportUndoSnapshot | null>(() =>
+    loadFromStorage<ImportUndoSnapshot | null>(STORAGE_KEYS.importUndo, null)
+  );
+  const [showUndoBanner, setShowUndoBanner] = useState(false);
 
   // Modals / Sheets
   const [txSheetOpen, setTxSheetOpen] = useState(false);
@@ -65,6 +116,7 @@ export default function App() {
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [googleSyncOpen, setGoogleSyncOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
 
   // Google Drive / Sheets Auth & Sync State
   const isOnline = useOnlineStatus();
@@ -147,6 +199,18 @@ export default function App() {
     }
   }, [linkedSheet]);
 
+  useEffect(() => {
+    try {
+      if (lastImportUndo) {
+        localStorage.setItem(STORAGE_KEYS.importUndo, JSON.stringify(lastImportUndo));
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.importUndo);
+      }
+    } catch {
+      // ignore
+    }
+  }, [lastImportUndo]);
+
   const handleSaveTransaction = (data: {
     id?: string;
     type: 'expense' | 'income';
@@ -213,6 +277,50 @@ export default function App() {
     setTags(DEFAULT_TAGS);
     setBudgets(DEFAULT_BUDGETS);
     setSelectedMonthKey('2026-11');
+  };
+
+  const handleConfirmCsvImport = (
+    items: Omit<Transaction, 'id' | 'createdAt'>[],
+    mode: 'append' | 'replace'
+  ) => {
+    if (items.length === 0) return;
+
+    const snapshot: ImportUndoSnapshot = {
+      importedAt: Date.now(),
+      mode,
+      importedCount: items.length,
+      previousTransactions: transactions,
+    };
+    setLastImportUndo(snapshot);
+    setShowUndoBanner(true);
+
+    const now = Date.now();
+    const newTransactions: Transaction[] = items.map((item, idx) => ({
+      id: `tx-csv-${now}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+      type: item.type,
+      tagId: item.tagId,
+      amount: item.amount,
+      date: item.date,
+      note: item.note,
+      createdAt: now + idx,
+    }));
+
+    setTransactions((prev) => (mode === 'replace' ? newTransactions : [...newTransactions, ...prev]));
+
+    const latestDate = newTransactions
+      .map((t) => t.date)
+      .sort((a, b) => b.localeCompare(a))[0];
+    if (latestDate && latestDate.length >= 7) {
+      setSelectedMonthKey(latestDate.slice(0, 7));
+    }
+    setActiveTab('details');
+  };
+
+  const handleUndoLastImport = () => {
+    if (!lastImportUndo) return;
+    setTransactions(lastImportUndo.previousTransactions);
+    setLastImportUndo(null);
+    setShowUndoBanner(false);
   };
 
   const openNewTransaction = () => {
@@ -310,6 +418,14 @@ export default function App() {
           <PWAInstallButton variant="desktop" />
           <button
             type="button"
+            onClick={() => setCsvImportOpen(true)}
+            className="w-full h-11 px-3.5 rounded-xl border border-stone-200 hover:bg-stone-50 text-xs font-bold text-stone-700 flex items-center gap-2.5 transition-colors"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            匯入 CSV / 表格
+          </button>
+          <button
+            type="button"
             onClick={() => setTagManagerOpen(true)}
             className="w-full h-11 px-3.5 rounded-xl border border-stone-200 hover:bg-stone-50 text-xs font-bold text-stone-700 flex items-center gap-2.5 transition-colors"
           >
@@ -385,9 +501,14 @@ export default function App() {
               selectedMonthKey={selectedMonthKey}
               transactions={transactions}
               tags={tags}
+              lastImportUndo={lastImportUndo}
+              showUndoBanner={showUndoBanner}
               onOpenMonthPicker={() => setMonthPickerOpen(true)}
               onEditTransaction={openEditTransaction}
               onAddNew={openNewTransaction}
+              onOpenCsvImport={() => setCsvImportOpen(true)}
+              onUndoLastImport={handleUndoLastImport}
+              onDismissUndoBanner={() => setShowUndoBanner(false)}
             />
           )}
           {activeTab === 'charts' && (
@@ -537,6 +658,16 @@ export default function App() {
           setBudgets(restored.budgets);
         }}
         onClose={() => setGoogleSyncOpen(false)}
+      />
+
+      <CsvImportSheet
+        isOpen={csvImportOpen}
+        tags={tags}
+        existingCount={transactions.length}
+        lastImportUndo={lastImportUndo}
+        onConfirmImport={handleConfirmCsvImport}
+        onUndoLastImport={handleUndoLastImport}
+        onClose={() => setCsvImportOpen(false)}
       />
 
       <OfflineIndicator />
