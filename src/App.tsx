@@ -707,6 +707,7 @@ export default function App() {
         editingTransaction={editingTx}
         defaultDate={defaultTxDate}
         tags={tags}
+        transactions={transactions}
         onSave={handleSaveTransaction}
         onDelete={handleDeleteTransaction}
         onOpenTagManager={() => {

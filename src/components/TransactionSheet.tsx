@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Calendar, Check, Delete, Settings2, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Calendar, Check, Delete, History, Settings2, Trash2, X } from 'lucide-react';
 import { CategoryTag, Transaction, TransactionType } from '../types';
 import { CategoryIcon } from '../utils/icons';
 import { evaluateCalcExpression } from '../utils/finance';
@@ -9,6 +9,7 @@ interface TransactionSheetProps {
   editingTransaction: Transaction | null;
   defaultDate: string;
   tags: CategoryTag[];
+  transactions: Transaction[];
   onSave: (data: {
     id?: string;
     type: TransactionType;
@@ -22,11 +23,19 @@ interface TransactionSheetProps {
   onClose: () => void;
 }
 
+interface NoteSuggestion {
+  text: string;
+  count: number;
+  isLastUsed: boolean;
+  score: number;
+}
+
 export const TransactionSheet: React.FC<TransactionSheetProps> = ({
   isOpen,
   editingTransaction,
   defaultDate,
   tags,
+  transactions,
   onSave,
   onDelete,
   onOpenTagManager,
@@ -38,12 +47,23 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
   const [note, setNote] = useState<string>('');
   const [date, setDate] = useState<string>(defaultDate);
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [noteFocused, setNoteFocused] = useState<boolean>(false);
+
+  const noteBoxRef = useRef<HTMLDivElement>(null);
+  const trayRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef<{ isDown: boolean; startX: number; scrollLeft: number; dragged: boolean }>({
+    isDown: false,
+    startX: 0,
+    scrollLeft: 0,
+    dragged: false,
+  });
 
   const filteredTags = tags.filter((t) => t.type === type);
 
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
+    setNoteFocused(false);
     if (editingTransaction) {
       setType(editingTransaction.type);
       setSelectedTagId(editingTransaction.tagId);
@@ -67,6 +87,59 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
       setSelectedTagId(filteredTags[0].id);
     }
   }, [type, filteredTags, selectedTagId, isOpen]);
+
+  // Weighted smart note suggestions per category (Recency decay + Frequency count)
+  const noteSuggestions = useMemo<NoteSuggestion[]>(() => {
+    if (!selectedTagId) return [];
+    const matching = transactions
+      .filter((tx) => tx.type === type && tx.tagId === selectedTagId && tx.note.trim().length > 0)
+      .sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return b.createdAt - a.createdAt;
+      });
+
+    if (matching.length === 0) return [];
+
+    const lastUsedText = matching[0].note.trim();
+    const map = new Map<string, { count: number; score: number; latestRank: number }>();
+
+    matching.forEach((tx, rank) => {
+      const text = tx.note.trim();
+      const recencyWeight = 3.2 / (1 + rank * 0.35);
+      const prev = map.get(text);
+      if (prev) {
+        prev.count += 1;
+        prev.score += 1 + recencyWeight * 0.4;
+      } else {
+        map.set(text, {
+          count: 1,
+          score: 1 + recencyWeight,
+          latestRank: rank,
+        });
+      }
+    });
+
+    const list: NoteSuggestion[] = Array.from(map.entries()).map(([text, stat]) => ({
+      text,
+      count: stat.count,
+      isLastUsed: text === lastUsedText,
+      score: stat.score + (text === lastUsedText ? 1.5 : 0),
+    }));
+
+    list.sort((a, b) => b.score - a.score || b.count - a.count);
+
+    const typed = note.trim().toLowerCase();
+    if (typed) {
+      list.sort((a, b) => {
+        const aMatch = a.text.toLowerCase().includes(typed) ? 1 : 0;
+        const bMatch = b.text.toLowerCase().includes(typed) ? 1 : 0;
+        if (aMatch !== bMatch) return bMatch - aMatch;
+        return b.score - a.score;
+      });
+    }
+
+    return list.slice(0, 14);
+  }, [transactions, type, selectedTagId, note]);
 
   if (!isOpen) return null;
 
@@ -134,7 +207,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Yellow Bar */}
-        <div className="bg-[#F6D24A] px-4 pt-3 pb-3.5 shrink-0">
+        <div className="bg-[var(--accent)] px-4 pt-3 pb-3.5 shrink-0">
           <div className="flex items-center justify-between mb-3">
             <button
               type="button"
@@ -157,13 +230,13 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-2 rounded-xl border border-[#1C1917] overflow-hidden bg-[#F6D24A]">
+          <div className="grid grid-cols-2 rounded-xl border border-[#1C1917] overflow-hidden bg-[var(--accent)]">
             <button
               type="button"
               onClick={() => setType('expense')}
               className={`h-9 text-sm font-bold transition-colors ${
                 type === 'expense'
-                  ? 'bg-[#1C1917] text-[#F6D24A]'
+                  ? 'bg-[#1C1917] text-[var(--accent)]'
                   : 'text-[#1C1917] hover:bg-black/5'
               }`}
             >
@@ -174,7 +247,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
               onClick={() => setType('income')}
               className={`h-9 text-sm font-bold transition-colors ${
                 type === 'income'
-                  ? 'bg-[#1C1917] text-[#F6D24A]'
+                  ? 'bg-[#1C1917] text-[var(--accent)]'
                   : 'text-[#1C1917] hover:bg-black/5'
               }`}
             >
@@ -198,7 +271,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
                   <div
                     className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${
                       active
-                        ? 'bg-[#F6D24A] text-[#1C1917] ring-2 ring-[#1C1917]/20 scale-105'
+                        ? 'bg-[var(--accent)] text-[#1C1917] ring-2 ring-[#1C1917]/20 scale-105'
                         : 'bg-stone-100 text-stone-600 group-hover:bg-stone-200/70'
                     }`}
                   >
@@ -249,15 +322,122 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-2 pt-1.5">
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="備註：請輸入備註..."
-                maxLength={40}
-                className="flex-1 text-sm text-[#1C1917] placeholder:text-stone-400 bg-transparent focus:outline-none min-h-[34px]"
-              />
+            <div
+              ref={noteBoxRef}
+              className="pt-1.5"
+              onBlur={(e) => {
+                if (!noteBoxRef.current?.contains(e.relatedTarget as Node)) {
+                  setNoteFocused(false);
+                }
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={note}
+                  onFocus={() => setNoteFocused(true)}
+                  onClick={() => setNoteFocused(true)}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="備註：點擊顯示常用項目或輸入..."
+                  maxLength={40}
+                  className="flex-1 text-sm text-[#1C1917] placeholder:text-stone-400 bg-transparent focus:outline-none min-h-[34px]"
+                />
+                {note && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setNote('')}
+                    aria-label="清除備註"
+                    className="w-6 h-6 rounded-full bg-stone-100 text-stone-500 hover:bg-stone-200 flex items-center justify-center shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {noteFocused && (
+                <div className="mt-1.5 pt-1.5 border-t border-stone-100">
+                  {noteSuggestions.length > 0 ? (
+                    <div
+                      ref={trayRef}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        if (!trayRef.current) return;
+                        dragStateRef.current = {
+                          isDown: true,
+                          startX: e.pageX - trayRef.current.offsetLeft,
+                          scrollLeft: trayRef.current.scrollLeft,
+                          dragged: false,
+                        };
+                      }}
+                      onMouseMove={(e) => {
+                        if (!dragStateRef.current.isDown || !trayRef.current) return;
+                        const x = e.pageX - trayRef.current.offsetLeft;
+                        const walk = x - dragStateRef.current.startX;
+                        if (Math.abs(walk) > 4) {
+                          dragStateRef.current.dragged = true;
+                        }
+                        trayRef.current.scrollLeft = dragStateRef.current.scrollLeft - walk;
+                      }}
+                      onMouseUp={() => {
+                        dragStateRef.current.isDown = false;
+                      }}
+                      onMouseLeave={() => {
+                        dragStateRef.current.isDown = false;
+                      }}
+                      className="flex items-center gap-1.5 overflow-x-auto pb-1 touch-pan-x select-none cursor-grab active:cursor-grabbing"
+                    >
+                      <span className="text-[11px] font-semibold text-stone-400 flex items-center gap-0.5 shrink-0 pr-0.5">
+                        <History className="w-3 h-3" />
+                        常用
+                      </span>
+                      {noteSuggestions.map((item) => {
+                        const isSelected = note.trim() === item.text;
+                        return (
+                          <button
+                            key={item.text}
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              if (dragStateRef.current.dragged) return;
+                              setNote(item.text);
+                            }}
+                            className={`h-7 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1 whitespace-nowrap shrink-0 border transition-colors ${
+                              isSelected
+                                ? 'bg-[#1C1917] text-[var(--accent)] border-[#1C1917]'
+                                : 'bg-[#FAF9F6] text-[#1C1917] border-stone-200 hover:bg-stone-100'
+                            }`}
+                          >
+                            {item.isLastUsed && (
+                              <span
+                                className={`text-[10px] font-bold ${
+                                  isSelected ? 'text-[var(--accent)]' : 'text-amber-700'
+                                }`}
+                              >
+                                上次
+                              </span>
+                            )}
+                            <span>{item.text}</span>
+                            {item.count > 1 && (
+                              <span
+                                className={`text-[10px] font-num ${
+                                  isSelected ? 'text-white/70' : 'text-stone-400'
+                                }`}
+                              >
+                                ×{item.count}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-stone-400 py-0.5">
+                      此類別尚無歷史備註，儲存後下次將自動記憶常用項目
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -347,7 +527,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
               type="button"
               onClick={handleSubmit}
               aria-label="儲存明細"
-              className="h-12 rounded-xl bg-[#F6D24A] hover:bg-[#efc632] text-[#1C1917] font-bold shadow-2xs flex items-center justify-center active:scale-[0.98] transition-all"
+              className="h-12 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[#1C1917] font-bold shadow-2xs flex items-center justify-center active:scale-[0.98] transition-all"
             >
               <Check className="w-6 h-6 stroke-[2.5]" />
             </button>
